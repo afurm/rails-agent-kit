@@ -1,0 +1,112 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The pass^k benchmark: asks a model the questions in bench/tasks.yml about the apps in test/corpus/apps,
+# several times each, with rails-agent-kit's MCP tools (`tools`) and with plain file access (`files`), and
+# reports pass@1 and pass^k for both. Every trial is a real model call billed to your account; see
+# docs/benchmark.md before a full run.
+#
+#   bundle exec script/bench                              # every task, 5 trials, both conditions
+#   bundle exec script/bench --trials 3 --tasks 6         # a smaller first run
+#   bundle exec script/bench --condition tools --model claude-sonnet-5-5
+#
+# Credentials come from the environment (ANTHROPIC_API_KEY, or a sign-in made with `ant auth login`).
+require "optparse"
+require "time"
+require_relative "../bench/pass_k"
+require_relative "../lib/rails_agent_kit/version"
+
+root = File.expand_path("..", __dir__)
+options = {
+  model: PassK::Agent::DEFAULT_MODEL, effort: PassK::Agent::DEFAULT_EFFORT, trials: 5, ks: nil,
+  conditions: PassK::Runner::CONDITIONS, tasks: nil, jobs: 4, max_turns: PassK::Agent::MAX_TURNS, out: nil
+}
+
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bundle exec script/bench [options]"
+  o.on("--model MODEL", "Model ID (default: #{options[:model]})") { |v| options[:model] = v }
+  o.on("--effort LEVEL", "low, medium, high, xhigh, max, or none to leave it out (default: #{options[:effort]})") do |v|
+    options[:effort] = v == "none" ? nil : v
+  end
+  o.on("--trials N", Integer, "Trials per task and condition (default: 5)") { |v| options[:trials] = v }
+  o.on("--k LIST", Array, "Values of k to report (default: 1, 3 and the trial count)") do |v|
+    options[:ks] = v.map { |k| Integer(k) }
+  end
+  o.on("--condition LIST", Array, "tools, files or both (default: tools,files)") { |v| options[:conditions] = v }
+  o.on("--tasks LIST", "A number takes the first N tasks; otherwise comma-separated task ids") do |v|
+    options[:tasks] = v
+  end
+  o.on("--jobs N", Integer, "Trials run at the same time (default: 4)") { |v| options[:jobs] = v }
+  o.on("--max-turns N", Integer, "Model turns per trial before it counts as failed (default: 12)") do |v|
+    options[:max_turns] = v
+  end
+  o.on("--out DIR", "Where to write results.json and report.md (default: tmp/bench/<time>)") { |v| options[:out] = v }
+  o.on("-h", "--help", "Show this help") do
+    puts o
+    exit
+  end
+end
+
+def select_tasks(tasks, spec)
+  return tasks if spec.nil?
+  return tasks.first(Integer(spec)) if spec.match?(/\A\d+\z/)
+
+  ids = spec.split(",").map(&:strip)
+  unknown = ids - tasks.map(&:id)
+  raise ArgumentError, "unknown task id(s): #{unknown.join(', ')}" if unknown.any?
+
+  tasks.select { |task| ids.include?(task.id) }
+end
+
+begin
+  parser.parse!(ARGV)
+  raise ArgumentError, "--trials must be at least 1" if options[:trials] < 1
+
+  unknown = options[:conditions] - PassK::Runner::CONDITIONS
+  raise ArgumentError, "unknown condition(s): #{unknown.join(', ')}" if unknown.any?
+
+  tasks = select_tasks(PassK::Task.load(PassK::TASKS_FILE), options[:tasks])
+  raise ArgumentError, "no tasks selected" if tasks.empty?
+
+  ks = options[:ks] || [1, 3, options[:trials]].select { |k| k <= options[:trials] }.uniq
+  bad_k = ks.reject { |k| k.between?(1, options[:trials]) }
+  raise ArgumentError, "each k must be between 1 and --trials (#{options[:trials]})" if bad_k.any?
+rescue OptionParser::ParseError, ArgumentError => e
+  warn e.message
+  warn parser
+  exit 64
+end
+
+started = Time.now.utc
+out = options[:out] || File.join(root, "tmp", "bench", started.strftime("%Y%m%d-%H%M%S"))
+total = options[:conditions].size * tasks.size * options[:trials]
+puts "#{total} trials (#{options[:conditions].join(' + ')}, #{tasks.size} tasks, #{options[:trials]} each) " \
+     "on #{options[:model]}. Results: #{out}"
+
+agent = PassK::Agent.new(client: Anthropic::Client.new, model: options[:model], effort: options[:effort],
+                         max_turns: options[:max_turns])
+runner = PassK::Runner.new(tasks: tasks, conditions: options[:conditions], trials: options[:trials], agent: agent,
+                           corpus_dir: PassK::CORPUS_DIR, jobs: options[:jobs])
+aborted = nil
+begin
+  runner.call
+rescue PassK::Abort => e
+  aborted = e.message
+end
+
+meta = {
+  "Model" => options[:model], "Effort" => options[:effort] || "default", "Trials per task" => options[:trials],
+  "Tasks" => tasks.size, "rails-agent-kit" => RailsAgentKit::VERSION, "Started" => started.iso8601
+}
+meta["Stopped early"] = aborted if aborted
+report = PassK::Report.new(runner.records, tasks: tasks, conditions: options[:conditions], ks: ks, meta: meta)
+report.write(out)
+
+puts
+puts report.scores_table
+puts "\nFull report: #{File.join(out, 'report.md')}"
+if aborted
+  warn "\nStopped early: #{aborted}"
+  warn "Sign in with `ant auth login` or set ANTHROPIC_API_KEY if the error is about credentials."
+  exit 1
+end

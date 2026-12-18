@@ -305,10 +305,24 @@ so the rest of your file stays yours.
 The bundled skill targets Rails 8 conventions. On Rails 7.x, the tools work the same, but some skill advice
 (e.g. `params.expect` and Solid Queue defaults) won't apply.
 
+## Benchmark
+
+`script/bench` measures **pass^k**: how often an agent answers the same question about a Rails app correctly k
+times in a row. It asks 24 questions about the [corpus](test/corpus/README.md) apps (column counts, route
+actions and names, foreign keys, column types), each several times. It runs every question twice over: once
+with rails-agent-kit's MCP tools and once with plain file access. Expected answers come from Rails itself, and
+grading is exact, with no model as judge. It isn't part of the gem, and each trial is a billed model call. See
+the [benchmark guide](docs/benchmark.md).
+
+```sh
+bundle exec script/bench --trials 3 --tasks 6   # after `ant auth login` or with ANTHROPIC_API_KEY set
+```
+
 ## Documentation
 
 The full guide lives at **[afurm.github.io/rails-agent-kit](https://afurm.github.io/rails-agent-kit/)**: getting
-started, a page per tool with example output, the CLI reference, the agent skill and compatibility.
+started, a page per tool with example output, the CLI reference, the agent skill, compatibility and the
+benchmark.
 
 [Connect your agent](#connect-your-agent) · [Tools](#tools) · [CLI reference](#cli-reference) ·
 [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Releasing](RELEASING.md) · [Security](SECURITY.md)

@@ -88,6 +88,7 @@ cd docs && bundle install && bundle exec jekyll serve   # http://localhost:4000/
 | `test/fixtures/` | Small fixture apps: `schema.rb`, `structure.sql`, captured routes, a stub `bin/rails` |
 | `test/corpus/` | Real schemas and routes from generated apps and open-source projects, with expected counts ([README](test/corpus/README.md)) |
 | `script/corpus/` | Regenerates and fetches the corpus |
+| `bench/`, `script/bench` | The pass^k benchmark ([guide](docs/benchmark.md)); not shipped in the gem |
 
 ## Tests
 
@@ -100,6 +101,8 @@ cd docs && bundle install && bundle exec jekyll serve   # http://localhost:4000/
 - `test/server_test.rb` drives `exe/rails-agent-kit` over stdio JSON-RPC end to end. Extend it when you add or
   change a tool.
 - `test/skills_test.rb` validates skill front-matter and checks that every MCP tool a skill mentions actually exists.
+- `test/bench/` covers the benchmark with a scripted model client and checks every task's expected answer
+  against the corpus. No test calls a model.
 
 CI runs the suite on Ruby 3.2, 3.3, 3.4 and 4.0, plus `ruby-head` (allowed to fail).
 
