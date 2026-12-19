@@ -1,0 +1,163 @@
+# Tasks for the pass^k benchmark (script/bench). Every task asks about one app from test/corpus/apps.
+#
+# Expected answers come from what Rails itself produced, never from rails-agent-kit's parsers:
+# column and table counts from expected.json (read from the booted app), routes from the saved
+# `bin/rails routes --expanded` output, foreign keys and column types from db/schema.rb as Rails dumped it.
+# test/bench/tasks_test.rb checks every expected answer against those files.
+#
+# Kinds and their answer format (see bench/pass_k/task.rb):
+#   column_count     {"count": 12}                    table:
+#   table_count      {"count": 14}
+#   route_count      {"count": 73}
+#   route_action     {"controller_action": "a#b"}     verb:, path:
+#   route_name       {"name": "admin_report"}         verb:, path:
+#   foreign_keys_to  {"tables": ["orders", "posts"]}  table:
+#   column_type      {"type": "jsonb"}                table:, column:
+
+- id: rails-7.2-sqlite3/orders-columns
+  app: rails-7.2-sqlite3
+  kind: column_count
+  table: orders
+  expected: { count: 8 }
+
+- id: rails-7.2-sqlite3/route-count
+  app: rails-7.2-sqlite3
+  kind: route_count
+  expected: { count: 58 }
+
+- id: rails-7.2-sqlite3/sign-out-action
+  app: rails-7.2-sqlite3
+  kind: route_action
+  verb: DELETE
+  path: /accounts/sign_out
+  expected: { controller_action: devise/sessions#destroy }
+
+- id: rails-7.2-sqlite3/foreign-keys-to-accounts
+  app: rails-7.2-sqlite3
+  kind: foreign_keys_to
+  table: accounts
+  expected: { tables: [orders, posts] }
+
+- id: rails-7.2-postgresql/orders-columns
+  app: rails-7.2-postgresql
+  kind: column_count
+  table: orders
+  expected: { count: 12 }
+
+- id: rails-7.2-postgresql/orders-metadata-type
+  app: rails-7.2-postgresql
+  kind: column_type
+  table: orders
+  column: metadata
+  expected: { type: jsonb }
+
+- id: rails-7.2-postgresql/bookings-columns
+  app: rails-7.2-postgresql
+  kind: column_count
+  table: bookings
+  expected: { count: 3 }
+
+- id: rails-7.2-postgresql/admin-report-name
+  app: rails-7.2-postgresql
+  kind: route_name
+  verb: GET
+  path: /admin/reports/:id
+  expected: { name: admin_report }
+
+- id: rails-8.0-sqlite3/orders-columns
+  app: rails-8.0-sqlite3
+  kind: column_count
+  table: orders
+  expected: { count: 9 }
+
+- id: rails-8.0-sqlite3/table-count
+  app: rails-8.0-sqlite3
+  kind: table_count
+  expected: { count: 12 }
+
+- id: rails-8.0-sqlite3/edit-password-action
+  app: rails-8.0-sqlite3
+  kind: route_action
+  verb: GET
+  path: /passwords/:token/edit
+  expected: { controller_action: passwords#edit }
+
+- id: rails-8.0-sqlite3/foreign-keys-to-users
+  app: rails-8.0-sqlite3
+  kind: foreign_keys_to
+  table: users
+  expected: { tables: [sessions] }
+
+- id: rails-8.0-postgresql/settings-columns
+  app: rails-8.0-postgresql
+  kind: column_count
+  table: settings
+  expected: { count: 2 }
+
+- id: rails-8.0-postgresql/orders-coupon-type
+  app: rails-8.0-postgresql
+  kind: column_type
+  table: orders
+  column: coupon
+  expected: { type: citext }
+
+- id: rails-8.0-postgresql/route-count
+  app: rails-8.0-postgresql
+  kind: route_count
+  expected: { count: 73 }
+
+- id: rails-8.0-postgresql/edit-post-name
+  app: rails-8.0-postgresql
+  kind: route_name
+  verb: GET
+  path: /posts/:id/edit
+  expected: { name: edit_post }
+
+- id: rails-8.1-sqlite3/order-items-columns
+  app: rails-8.1-sqlite3
+  kind: column_count
+  table: order_items
+  expected: { count: 3 }
+
+- id: rails-8.1-sqlite3/orders-metadata-type
+  app: rails-8.1-sqlite3
+  kind: column_type
+  table: orders
+  column: metadata
+  expected: { type: json }
+
+- id: rails-8.1-sqlite3/update-post-action
+  app: rails-8.1-sqlite3
+  kind: route_action
+  verb: PATCH
+  path: /posts/:id
+  expected: { controller_action: posts#update }
+
+- id: rails-8.1-sqlite3/route-count
+  app: rails-8.1-sqlite3
+  kind: route_count
+  expected: { count: 73 }
+
+- id: rails-8.1-postgresql/orders-columns
+  app: rails-8.1-postgresql
+  kind: column_count
+  table: orders
+  expected: { count: 12 }
+
+- id: rails-8.1-postgresql/table-count
+  app: rails-8.1-postgresql
+  kind: table_count
+  expected: { count: 14 }
+
+- id: rails-8.1-postgresql/foreign-keys-to-accounts
+  app: rails-8.1-postgresql
+  kind: foreign_keys_to
+  table: accounts
+  expected: { tables: [orders, posts] }
+
+- id: rails-8.1-postgresql/new-session-name
+  app: rails-8.1-postgresql
+  kind: route_name
+  verb: GET
+  path: /session/new
+  expected: { name: new_session }
